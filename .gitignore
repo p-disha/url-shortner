@@ -1,0 +1,38 @@
+# Node.js dependencies
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# TypeScript build output
+dist/
+
+# SQLite database files (these are created locally; Render will use /data)
+data.db
+data.db-shm
+data.db-wal
+
+# Environment files (just in case)
+.env
+.env.local
+*.env
+
+# System and editor settings
+.DS_Store
+Thumbs.db
+.qodo/
+.vscode/
+.idea/
+
+# Logs
+logs
+*.log
+*.pid
+*.seed
+
+# OS junk files
+*.tmp
+*.swp
+
+# Render local metadata
+render.yaml.local

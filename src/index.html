@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener</title>
+  <style>
+    body {
+      font-family: system-ui, sans-serif;
+      max-width: 650px;
+      margin: 50px auto;
+      background: #f8f9fa;
+      padding: 1.5rem;
+      border-radius: 12px;
+      box-shadow: 0 3px 10px rgba(0,0,0,0.1);
+    }
+    h1 { text-align: center; color: #007bff; }
+    input {
+      width: 100%;
+      padding: 10px;
+      font-size: 1rem;
+      border-radius: 8px;
+      border: 1px solid #ccc;
+      margin-top: 10px;
+    }
+    button {
+      margin-top: 10px;
+      padding: 10px;
+      width: 100%;
+      font-size: 1rem;
+      background: #007bff;
+      color: white;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    button:hover { background: #0056b3; }
+    pre {
+      background: #fff;
+      padding: 10px;
+      border-radius: 8px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 15px;
+    }
+    th, td {
+      border: 1px solid #ddd;
+      padding: 8px;
+      text-align: center;
+    }
+    th {
+      background: #007bff;
+      color: #fff;
+    }
+  </style>
+</head>
+<body>
+  <h1>URL Shortener</h1>
+  <input id="urlInput" placeholder="Enter a long URL (e.g. https://example.com)" />
+  <button onclick="shorten()">Shorten</button>
+  <div id="result"></div>
+  <div id="analytics"></div>
+<script>
+  let currentCode = null;
+  let refreshTimer = null;
+
+  // Spinner element
+  const spinner = document.createElement("div");
+  spinner.innerHTML = `<p style="color:#007bff;">🔄 Refreshing analytics...</p>`;
+  spinner.style.display = "none";
+  document.body.appendChild(spinner);
+
+  async function shorten() {
+    const url = document.getElementById("urlInput").value.trim();
+    const resultDiv = document.getElementById("result");
+    const analyticsDiv = document.getElementById("analytics");
+    resultDiv.innerHTML = "";
+    analyticsDiv.innerHTML = "";
+
+    if (!url) {
+      resultDiv.innerHTML = '<p style="color:red;">Please enter a valid URL.</p>';
+      return;
+    }
+
+    const res = await fetch("/api/shorten", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+
+    if (!res.ok) {
+      resultDiv.innerHTML = `<p style="color:red;">${data.error}</p>`;
+      return;
+    }
+
+    currentCode = data.code;
+    renderStats(data);
+    await loadAnalytics(data.code);
+
+    if (refreshTimer) clearInterval(refreshTimer);
+
+    // Auto-refresh every 5 seconds
+    refreshTimer = setInterval(() => {
+      if (currentCode) loadAnalytics(currentCode);
+    }, 5000);
+  }
+
+  function renderStats(data) {
+    const resultDiv = document.getElementById("result");
+    const shortUrl = data.shortUrl || `${window.location.origin}/${data.code}`;
+    resultDiv.innerHTML = `
+      <p><strong>Short URL:</strong>
+        <a href="${shortUrl}" target="_blank">${shortUrl}</a>
+      </p>
+      <p><strong>Total Clicks:</strong> ${data.clicks || 0}</p>
+      <p><strong>Last Access:</strong> ${
+        data.lastClickAt
+          ? new Date(data.lastClickAt).toLocaleString()
+          : "Never"
+      }</p>
+    `;
+  }
+
+  async function loadAnalytics(code) {
+    const analyticsDiv = document.getElementById("analytics");
+    spinner.style.display = "block"; // show spinner
+    try {
+      const response = await fetch(`/api/${code}/stats?nocache=${Date.now()}`);
+      const stats = await response.json();
+      renderStats(stats);
+
+      if (stats.daily?.length) {
+        const rows = stats.daily
+          .map((d) => `<tr><td>${d.day}</td><td>${d.count}</td></tr>`)
+          .join("");
+        analyticsDiv.innerHTML = `
+          <h3>Daily Analytics (auto-refreshing every 5s)</h3>
+          <table><tr><th>Date</th><th>Clicks</th></tr>${rows}</table>
+        `;
+      } else {
+        analyticsDiv.innerHTML = "<p>No analytics yet.</p>";
+      }
+    } catch (err) {
+      analyticsDiv.innerHTML = "<p style='color:red;'>Error fetching analytics</p>";
+    } finally {
+      spinner.style.display = "none"; // hide spinner
+    }
+  }
+</script>
+
+</body>
+</html>

@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: url-shortner
+    env: node
+    plan: free
+    autoDeploy: true
+
+    buildCommand: |
+      npm install
+      npm run build
+
+    startCommand: npm start
+
+    envVars:
+      - key: PORT
+        value: 10000
+      - key: DB_PATH
+        value: /data/data.db
+      - key: BASE_URL
+        value: https://url-shortner.onrender.com
+
+    disk:
+      name: shortener-data
+      mountPath: /data
+      sizeGB: 1
