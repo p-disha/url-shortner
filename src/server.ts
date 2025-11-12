@@ -15,11 +15,13 @@ const HASH_SALT = process.env.HASH_SALT || "local-dev-salt";
 const CODE_LEN = 7;
 
 // ---------- DB path setup ----------
-const DB_PATH = process.env.DB_PATH || "/data/data.db";
-fs.mkdirSync(path.dirname(DB_PATH), { recursive: true }); // ensure folder exists
+// Use /tmp on Render Free tier (ephemeral) or local data.db when testing locally
+const DB_PATH = process.env.DB_PATH || (process.env.RENDER ? "/tmp/data.db" : path.join(process.cwd(), "data.db"));
+
 try {
-  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
-} catch (err) {
+  const dir = path.dirname(DB_PATH);
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+} catch (err: any) {
   console.warn("⚠️  Could not create DB directory:", err.message);
 }
 
@@ -94,7 +96,7 @@ const urlSchema = z.object({
   expireAt: z.number().int().positive().optional()
 });
 
-// ---------- Statements ----------
+// ---------- SQL Statements ----------
 const stmtGetLink = db.prepare("SELECT * FROM links WHERE code = ?");
 const stmtFindByTarget = db.prepare("SELECT * FROM links WHERE targetUrl = ? AND (expireAt IS NULL OR expireAt > ?)");
 const stmtInsertLink = db.prepare(`
@@ -116,14 +118,13 @@ const stmtAllLinks = db.prepare("SELECT * FROM links ORDER BY createdAt DESC");
 const app = express();
 app.use(express.json());
 app.use(morgan("dev"));
-const limiter = rateLimit({ windowMs: 60_000, max: 100 });
-app.use(limiter);
+app.use(rateLimit({ windowMs: 60_000, max: 100 }));
 
-// ---------- Static serving ----------
+// ---------- Static Serving ----------
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// index.html lives in src/, but server runs from dist/
+// index.html lives in src/, server runs from dist/
 const rootDir = path.resolve(__dirname, "../src");
 
 app.use(express.static(rootDir));
@@ -137,8 +138,7 @@ app.get("/", (_req, res) => {
   res.sendFile(filePath);
 });
 
-
-// ---------- API ----------
+// ---------- API Routes ----------
 
 // Create short link
 app.post("/api/shorten", (req, res) => {
@@ -184,7 +184,7 @@ app.post("/api/shorten", (req, res) => {
   res.status(500).json({ error: "Could not generate code" });
 });
 
-// Redirect handler with analytics
+// Redirect handler + analytics
 app.get("/:code", (req, res) => {
   const code = req.params.code.trim();
   const row = stmtGetLink.get(code) as LinkRow | undefined;
@@ -199,7 +199,7 @@ app.get("/:code", (req, res) => {
   res.redirect(302, row.targetUrl);
 });
 
-// Analytics
+// Analytics route
 app.get("/api/:code/stats", (req, res) => {
   const code = req.params.code.trim();
   const link = stmtGetLink.get(code) as LinkRow | undefined;
