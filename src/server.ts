@@ -17,6 +17,11 @@ const CODE_LEN = 7;
 // ---------- DB path setup ----------
 const DB_PATH = process.env.DB_PATH || "/data/data.db";
 fs.mkdirSync(path.dirname(DB_PATH), { recursive: true }); // ensure folder exists
+try {
+  fs.mkdirSync(path.dirname(DB_PATH), { recursive: true });
+} catch (err) {
+  console.warn("⚠️  Could not create DB directory:", err.message);
+}
 
 const db = new Database(DB_PATH);
 db.pragma("journal_mode = WAL");
